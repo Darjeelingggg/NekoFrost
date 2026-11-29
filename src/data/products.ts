@@ -14,7 +14,7 @@ export const initialProducts: Product[] = [
     portion: "Combo Kenyang",
     calories: "580 kcal",
     likes: 890,
-    available: true,
+    available: false,
     image: "/images/paket-komplit.png",
   },
   {
@@ -29,7 +29,7 @@ export const initialProducts: Product[] = [
     portion: "1 Porsi + Minum",
     calories: "450 kcal",
     likes: 672,
-    available: true,
+    available: false,
     image: "/images/paket-komplit.png",
   },
   {
@@ -44,7 +44,7 @@ export const initialProducts: Product[] = [
     portion: "Snack + Minum",
     calories: "380 kcal",
     likes: 415,
-    available: true,
+    available: false,
     image: "/images/paket-komplit.png",
   },
   {

@@ -83,7 +83,13 @@ export function mapOrderToRow(order: Order): DatabaseOrderRow {
   };
 }
 
-export async function fetchCloudOrders(): Promise<Order[] | null> {
+export interface CloudSnapshot {
+  orders: Order[];
+  productState: CloudProductState | null;
+  financeEntries: FinanceEntry[] | null;
+}
+
+export async function fetchCloudAll(): Promise<CloudSnapshot | null> {
   if (!supabase || !isSupabaseConfigured) return null;
   try {
     const { data, error } = await supabase
@@ -92,21 +98,53 @@ export async function fetchCloudOrders(): Promise<Order[] | null> {
       .order("created_at", { ascending: false });
 
     if (error) {
-      console.warn("Supabase fetch orders notice:", error.message);
+      console.warn("Supabase fetch all notice:", error.message);
       return null;
     }
 
-    return (data as DatabaseOrderRow[])
-      .filter(
-        (row) =>
-          row.id !== PRODUCT_STATE_ORDER_ID &&
-          row.id !== FINANCE_LEDGER_ORDER_ID
-      )
-      .map(mapRowToOrder);
+    const rows = data as DatabaseOrderRow[];
+    const orders: Order[] = [];
+    let productState: CloudProductState | null = null;
+    let financeEntries: FinanceEntry[] | null = null;
+
+    for (const row of rows) {
+      if (row.id === PRODUCT_STATE_ORDER_ID) {
+        try {
+          if (row.notes) {
+            const parsed = JSON.parse(row.notes);
+            if (parsed && typeof parsed === "object" && parsed.overrides) {
+              productState = parsed as CloudProductState;
+            }
+          }
+        } catch (e) {
+          console.warn("Failed to parse cloud product state:", e);
+        }
+      } else if (row.id === FINANCE_LEDGER_ORDER_ID) {
+        try {
+          if (row.notes) {
+            const parsed = JSON.parse(row.notes);
+            if (Array.isArray(parsed)) {
+              financeEntries = parsed as FinanceEntry[];
+            }
+          }
+        } catch (e) {
+          console.warn("Failed to parse cloud finance entries:", e);
+        }
+      } else {
+        orders.push(mapRowToOrder(row));
+      }
+    }
+
+    return { orders, productState, financeEntries };
   } catch (err) {
-    console.error("Failed to fetch orders from Supabase:", err);
+    console.error("Failed to fetch from Supabase:", err);
     return null;
   }
+}
+
+export async function fetchCloudOrders(): Promise<Order[] | null> {
+  const snap = await fetchCloudAll();
+  return snap ? snap.orders : null;
 }
 
 export async function insertCloudOrder(order: Order): Promise<boolean> {
@@ -204,8 +242,8 @@ export async function fetchCloudProductState(): Promise<CloudProductState | null
 export async function saveCloudProductState(
   productsList: Product[],
   initialProductIds: string[]
-): Promise<boolean> {
-  if (!supabase || !isSupabaseConfigured) return false;
+): Promise<{ ok: boolean; error?: string }> {
+  if (!supabase || !isSupabaseConfigured) return { ok: false, error: "Supabase not configured" };
   try {
     const overrides: Record<string, CloudProductOverride> = {};
     const customProducts: Product[] = [];
@@ -223,33 +261,46 @@ export async function saveCloudProductState(
     }
 
     const payload: CloudProductState = { overrides, customProducts };
+    const notesStr = JSON.stringify(payload);
 
-    const { error } = await supabase.from("orders").upsert(
-      {
+    // Coba update dulu; jika baris belum ada, baru insert
+    const { data: updatedRows, error: updateError } = await supabase
+      .from("orders")
+      .update({ notes: notesStr })
+      .eq("id", PRODUCT_STATE_ORDER_ID)
+      .select("id");
+
+    if (updateError) {
+      console.error("Supabase update product state error:", updateError.message);
+      return { ok: false, error: updateError.message };
+    }
+
+    if (!updatedRows || updatedRows.length === 0) {
+      const { error: insertError } = await supabase.from("orders").insert({
         id: PRODUCT_STATE_ORDER_ID,
         customer_name: "SYSTEM_CONFIG",
         customer_phone: "-",
         order_type: "pickup",
         delivery_location: null,
-        notes: JSON.stringify(payload),
+        notes: notesStr,
         items: [],
         total_price: 0,
         payment_method: "cash",
         payment_proof_url: null,
         status: "cancelled",
         created_at: "2020-01-01T00:00:00.000Z",
-      },
-      { onConflict: "id" }
-    );
+      });
 
-    if (error) {
-      console.error("Supabase save product state error:", error.message);
-      return false;
+      if (insertError) {
+        console.error("Supabase insert product state error:", insertError.message);
+        return { ok: false, error: insertError.message };
+      }
     }
-    return true;
+
+    return { ok: true };
   } catch (err) {
     console.error("Failed to save product state to Supabase:", err);
-    return false;
+    return { ok: false, error: String(err) };
   }
 }
 

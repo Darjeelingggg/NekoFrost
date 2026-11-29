@@ -25,6 +25,7 @@ import {
 import { useApp } from "@/context/AppContext";
 import { OrderStatus, Product } from "@/types";
 import { isSupabaseConfigured } from "@/lib/supabase";
+import ToastNotification from "@/components/ToastNotification";
 
 export default function AdminPage() {
   const {
@@ -1377,6 +1378,7 @@ export default function AdminPage() {
           </div>
         )}
       </main>
+      <ToastNotification />
     </div>
   );
 }

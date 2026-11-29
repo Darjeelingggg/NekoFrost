@@ -6,14 +6,12 @@ import { initialProducts } from "@/data/products";
 import { initialFinanceEntries } from "@/data/initialFinance";
 import { supabase, isSupabaseConfigured } from "@/lib/supabase";
 import {
-  fetchCloudOrders,
+  fetchCloudAll,
   insertCloudOrder,
   updateCloudOrderStatus,
   deleteCloudOrder,
   clearCloudOrders,
-  fetchCloudProductState,
   saveCloudProductState,
-  fetchCloudFinanceEntries,
   saveCloudFinanceEntries,
   CloudProductState,
 } from "@/lib/orderService";
@@ -99,7 +97,7 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_PRODUCTS = "kwu_products_v24";
+const LOCAL_STORAGE_PRODUCTS = "kwu_products_v25";
 const LOCAL_STORAGE_CART = "kwu_cart_v3";
 const LOCAL_STORAGE_ORDERS = "kwu_orders_v4";
 const LOCAL_STORAGE_LIKES = "kwu_likes_v1";
@@ -189,6 +187,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const [likedProductIds, setLikedProductIds] = useState<string[]>([]);
   const [toastMessage, setToastMessage] = useState<string | null>(null);
   const [isLoaded, setIsLoaded] = useState(false);
+  const lastProductMutationRef = React.useRef<number>(0);
 
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const [editingCartItem, setEditingCartItem] = useState<CartItem | null>(null);
@@ -275,24 +274,21 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
     let isMounted = true;
     const syncCloud = async () => {
-      const [cloudOrders, cloudProductState, cloudFinance] = await Promise.all([
-        fetchCloudOrders(),
-        fetchCloudProductState(),
-        fetchCloudFinanceEntries(),
-      ]);
-      if (isMounted) {
-        if (cloudOrders !== null) {
-          setOrders(cloudOrders);
-        }
-        if (cloudProductState) {
-          setProducts((prev) => mergeCloudProductState(prev, cloudProductState));
-        }
-        if (cloudFinance !== null && cloudFinance.length > 0) {
-          const updatedOjak = initialFinanceEntries.find((e) => e.id === "FIN-INIT-10");
-          setFinanceEntries(
-            cloudFinance.map((e) => (e.id === "FIN-INIT-10" && updatedOjak ? updatedOjak : e))
-          );
-        }
+      const snap = await fetchCloudAll();
+      if (!isMounted || !snap) return;
+
+      setOrders(snap.orders);
+
+      // Jangan timpa state produk jika baru saja diubah lokal (< 3 detik) agar tidak race dengan upsert
+      if (snap.productState && Date.now() - lastProductMutationRef.current > 3000) {
+        setProducts((prev) => mergeCloudProductState(prev, snap.productState!));
+      }
+
+      if (snap.financeEntries !== null && snap.financeEntries.length > 0) {
+        const updatedOjak = initialFinanceEntries.find((e) => e.id === "FIN-INIT-10");
+        setFinanceEntries(
+          snap.financeEntries.map((e) => (e.id === "FIN-INIT-10" && updatedOjak ? updatedOjak : e))
+        );
       }
     };
 
@@ -722,21 +718,16 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const refreshOrders = async () => {
     if (isSupabaseConfigured) {
-      const [cloudOrders, cloudProductState, cloudFinance] = await Promise.all([
-        fetchCloudOrders(),
-        fetchCloudProductState(),
-        fetchCloudFinanceEntries(),
-      ]);
-      if (cloudOrders !== null) {
-        setOrders(cloudOrders);
+      const snap = await fetchCloudAll();
+      if (!snap) return;
+      setOrders(snap.orders);
+      if (snap.productState) {
+        setProducts((prev) => mergeCloudProductState(prev, snap.productState!));
       }
-      if (cloudProductState) {
-        setProducts((prev) => mergeCloudProductState(prev, cloudProductState));
-      }
-      if (cloudFinance !== null && cloudFinance.length > 0) {
+      if (snap.financeEntries !== null && snap.financeEntries.length > 0) {
         const updatedOjak = initialFinanceEntries.find((e) => e.id === "FIN-INIT-10");
         setFinanceEntries(
-          cloudFinance.map((e) => (e.id === "FIN-INIT-10" && updatedOjak ? updatedOjak : e))
+          snap.financeEntries.map((e) => (e.id === "FIN-INIT-10" && updatedOjak ? updatedOjak : e))
         );
       }
     }
@@ -806,37 +797,34 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   const syncProductStateToCloud = (nextProducts: Product[]) => {
     if (!isSupabaseConfigured) return;
-    saveCloudProductState(nextProducts, initialProductIds).then((ok) => {
-      if (!ok) {
-        showToast("Gagal menyinkronkan status menu ke database!");
+    lastProductMutationRef.current = Date.now();
+    saveCloudProductState(nextProducts, initialProductIds).then((res) => {
+      if (!res.ok) {
+        showToast(`Gagal sinkronisasi ke database: ${res.error || "Cek koneksi"}`);
+      } else {
+        showToast("Status menu tersimpan & tersinkron ke semua perangkat!");
       }
     });
   };
 
   const toggleProductAvailability = (productId: string) => {
-    setProducts((prev) => {
-      const next = prev.map((p) =>
-        p.id === productId ? { ...p, available: !p.available } : p
-      );
-      syncProductStateToCloud(next);
-      return next;
-    });
+    const next = products.map((p) =>
+      p.id === productId ? { ...p, available: !p.available } : p
+    );
+    setProducts(next);
+    syncProductStateToCloud(next);
   };
 
   const updateProduct = (updated: Product) => {
-    setProducts((prev) => {
-      const next = prev.map((p) => (p.id === updated.id ? updated : p));
-      syncProductStateToCloud(next);
-      return next;
-    });
+    const next = products.map((p) => (p.id === updated.id ? updated : p));
+    setProducts(next);
+    syncProductStateToCloud(next);
   };
 
   const addProduct = (newProduct: Product) => {
-    setProducts((prev) => {
-      const next = [newProduct, ...prev];
-      syncProductStateToCloud(next);
-      return next;
-    });
+    const next = [newProduct, ...products];
+    setProducts(next);
+    syncProductStateToCloud(next);
   };
 
   const syncFinanceToCloud = (nextEntries: FinanceEntry[]) => {
