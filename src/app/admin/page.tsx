@@ -1213,68 +1213,119 @@ export default function AdminPage() {
                 ))}
               </div>
 
-              {/* Entries List */}
+              {/* Entries List Grouped by Day/Date Header */}
               {filteredFinance.length === 0 ? (
                 <div className="bg-white rounded-3xl p-10 text-center border border-[#E2DDD0] text-[#7C8B9E]">
                   <p className="font-bold text-[#1E447C] text-sm">Belum ada catatan keuangan</p>
                   <p className="text-xs mt-1">Tambahkan pemasukan atau pengeluaran menggunakan form di atas.</p>
                 </div>
-              ) : (
-                <div className="space-y-2.5">
-                  {filteredFinance.map((entry) => (
-                    <div
-                      key={entry.id}
-                      className="bg-white rounded-2xl p-3.5 sm:p-4 border border-[#E2DDD0] shadow-xs flex items-center justify-between gap-3"
-                    >
-                      <div className="min-w-0 flex-1">
-                        <div className="flex items-center gap-2 flex-wrap">
-                          <span
-                            className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${entry.type === "income"
-                                ? "bg-emerald-50 text-emerald-700 border-emerald-200"
-                                : "bg-rose-50 text-rose-700 border-rose-200"
-                              }`}
-                          >
-                            {entry.type === "income" ? "PEMASUKAN" : "PENGELUARAN"}
-                          </span>
-                          <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EAF2FD] text-[#2B5EA9]">
-                            {entry.dayLabel}
-                          </span>
-                          {isTalanganEntry(entry) && (
-                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
-                              Talangan (Uang Pribadi)
-                            </span>
-                          )}
-                        </div>
-                        <p className="text-sm font-bold text-[#1E447C] mt-1">{entry.title}</p>
-                        {entry.notes && (
-                          <p className="text-[11px] text-[#67778E] italic mt-0.5">{entry.notes}</p>
-                        )}
-                      </div>
+              ) : (() => {
+                // Kelompokkan catatan berdasarkan dayLabel sesuai urutan kemunculan
+                const groupedDays: { dayLabel: string; entries: typeof filteredFinance }[] = [];
+                for (const entry of filteredFinance) {
+                  const lastGroup = groupedDays.find((g) => g.dayLabel === entry.dayLabel);
+                  if (lastGroup) {
+                    lastGroup.entries.push(entry);
+                  } else {
+                    groupedDays.push({ dayLabel: entry.dayLabel, entries: [entry] });
+                  }
+                }
 
-                      <div className="flex items-center gap-3 flex-shrink-0">
-                        <span
-                          className={`text-sm font-black whitespace-nowrap ${entry.type === "income" ? "text-emerald-700" : "text-rose-600"
-                            }`}
-                        >
-                          {entry.type === "income" ? "+" : "-"}Rp {entry.amount.toLocaleString("id-ID")}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            if (confirm(`Hapus catatan "${entry.title}"?`)) {
-                              deleteFinanceEntry(entry.id);
-                            }
-                          }}
-                          className="p-1.5 rounded-xl bg-neutral-100 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
-                          title="Hapus Catatan"
-                        >
-                          <Trash2 className="w-4 h-4" />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
-                </div>
-              )}
+                return (
+                  <div className="space-y-5">
+                    {groupedDays.map((group) => {
+                      const dayIncome = group.entries
+                        .filter((e) => e.type === "income")
+                        .reduce((s, e) => s + e.amount, 0);
+                      const dayExpense = group.entries
+                        .filter((e) => e.type === "expense")
+                        .reduce((s, e) => s + e.amount, 0);
+
+                      return (
+                        <div key={group.dayLabel} className="space-y-2">
+                          {/* Header Hari & Tanggal */}
+                          <div className="flex flex-wrap items-center justify-between gap-2 px-3.5 py-2 rounded-xl bg-[#EAF2FD] border border-[#CBDDF7]">
+                            <div className="flex items-center gap-2">
+                              <CalendarDays className="w-4 h-4 text-[#2B5EA9]" />
+                              <span className="text-xs sm:text-sm font-black text-[#1E447C]">
+                                {group.dayLabel}
+                              </span>
+                            </div>
+                            <div className="flex items-center gap-2 text-[11px] font-bold">
+                              {dayIncome > 0 && (
+                                <span className="text-emerald-700">
+                                  +Rp {dayIncome.toLocaleString("id-ID")}
+                                </span>
+                              )}
+                              {dayIncome > 0 && dayExpense > 0 && (
+                                <span className="text-[#8C9BAE]">•</span>
+                              )}
+                              {dayExpense > 0 && (
+                                <span className="text-rose-600">
+                                  -Rp {dayExpense.toLocaleString("id-ID")}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+
+                          {/* Daftar Item pada Hari Tersebut */}
+                          <div className="space-y-2">
+                            {group.entries.map((entry) => (
+                              <div
+                                key={entry.id}
+                                className="bg-white rounded-2xl p-3.5 sm:p-4 border border-[#E2DDD0] shadow-xs flex items-center justify-between gap-3"
+                              >
+                                <div className="min-w-0 flex-1">
+                                  <div className="flex items-center gap-2 flex-wrap">
+                                    <span
+                                      className={`text-[10px] font-black px-2 py-0.5 rounded-full border ${entry.type === "income"
+                                          ? "bg-emerald-50 text-emerald-700 border-emerald-200"
+                                          : "bg-rose-50 text-rose-700 border-rose-200"
+                                        }`}
+                                    >
+                                      {entry.type === "income" ? "PEMASUKAN" : "PENGELUARAN"}
+                                    </span>
+                                    {isTalanganEntry(entry) && (
+                                      <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                                        Talangan (Uang Pribadi)
+                                      </span>
+                                    )}
+                                  </div>
+                                  <p className="text-sm font-bold text-[#1E447C] mt-1">{entry.title}</p>
+                                  {entry.notes && (
+                                    <p className="text-[11px] text-[#67778E] italic mt-0.5">{entry.notes}</p>
+                                  )}
+                                </div>
+
+                                <div className="flex items-center gap-3 flex-shrink-0">
+                                  <span
+                                    className={`text-sm font-black whitespace-nowrap ${entry.type === "income" ? "text-emerald-700" : "text-rose-600"
+                                      }`}
+                                  >
+                                    {entry.type === "income" ? "+" : "-"}Rp {entry.amount.toLocaleString("id-ID")}
+                                  </span>
+                                  <button
+                                    type="button"
+                                    onClick={() => {
+                                      if (confirm(`Hapus catatan "${entry.title}"?`)) {
+                                        deleteFinanceEntry(entry.id);
+                                      }
+                                    }}
+                                    className="p-1.5 rounded-xl bg-neutral-100 text-neutral-400 hover:text-rose-600 hover:bg-rose-50 transition-colors"
+                                    title="Hapus Catatan"
+                                  >
+                                    <Trash2 className="w-4 h-4" />
+                                  </button>
+                                </div>
+                              </div>
+                            ))}
+                          </div>
+                        </div>
+                      );
+                    })}
+                  </div>
+                );
+              })()}
             </div>
           );
         })()}
