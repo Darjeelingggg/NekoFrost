@@ -933,9 +933,15 @@ export default function AdminPage() {
           const totalNoteIncome = financeEntries
             .filter((e) => e.type === "income")
             .reduce((s, e) => s + e.amount, 0);
+          const isTalanganEntry = (e: (typeof financeEntries)[number]) =>
+            e.type === "expense" && Boolean(e.notes?.toLowerCase().includes("talangan"));
           const totalExpense = financeEntries
             .filter((e) => e.type === "expense")
             .reduce((s, e) => s + e.amount, 0);
+          const totalTalanganExpense = financeEntries
+            .filter(isTalanganEntry)
+            .reduce((s, e) => s + e.amount, 0);
+          const totalKasExpense = totalExpense - totalTalanganExpense;
           const activeOrders = combinedOrders.filter((o) => o.status !== "cancelled");
           const allTimeOrderRevenue = activeOrders.reduce((s, o) => s + o.totalPrice, 0);
           const isInGopay = (o: AdminDisplayOrder) =>
@@ -946,6 +952,7 @@ export default function AdminPage() {
           const cashRemainingRevenue = activeOrders
             .filter((o) => !isInGopay(o))
             .reduce((s, o) => s + o.totalPrice, 0);
+          const kasBeforeTalangan = allTimeOrderRevenue + totalNoteIncome - totalKasExpense;
           const netBalance = allTimeOrderRevenue + totalNoteIncome - totalExpense;
 
           const filteredFinance = financeEntries.filter((e) =>
@@ -1018,25 +1025,25 @@ export default function AdminPage() {
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="bg-white p-4 rounded-2xl border border-[#E2DDD0] shadow-sm">
                     <span className="text-[11px] font-bold text-[#7C8B9E] uppercase block">
-                      Total Pengeluaran
+                      Total Pengeluaran (Kas + Talangan Pribadi)
                     </span>
                     <span className="text-lg font-black text-rose-600 mt-1 block">
                       Rp {totalExpense.toLocaleString("id-ID")}
                     </span>
                     <span className="text-[10px] text-[#67778E] block mt-0.5">
-                      {financeEntries.filter((e) => e.type === "expense").length} catatan pengeluaran
+                      Dari Kas: Rp {totalKasExpense.toLocaleString("id-ID")} • Talangan Pribadi: <b className="text-amber-700">Rp {totalTalanganExpense.toLocaleString("id-ID")}</b>
                     </span>
                   </div>
 
                   <div className="bg-white p-4 rounded-2xl border border-[#E2DDD0] shadow-sm">
                     <span className="text-[11px] font-bold text-[#7C8B9E] uppercase block">
-                      Saldo Bersih (Kas Akhir)
+                      Saldo Bersih (Setelah Ganti Talangan)
                     </span>
                     <span className={`text-lg font-black mt-1 block ${netBalance >= 0 ? "text-[#1E447C]" : "text-rose-600"}`}>
                       Rp {netBalance.toLocaleString("id-ID")}
                     </span>
                     <span className="text-[10px] text-[#2B5EA9] block mt-0.5 font-semibold">
-                      Total Pemasukan - Total Pengeluaran
+                      Kas sebelum ganti talangan: Rp {kasBeforeTalangan.toLocaleString("id-ID")}
                     </span>
                   </div>
                 </div>
@@ -1225,6 +1232,11 @@ export default function AdminPage() {
                           <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-[#EAF2FD] text-[#2B5EA9]">
                             {entry.dayLabel}
                           </span>
+                          {isTalanganEntry(entry) && (
+                            <span className="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 text-amber-800 border border-amber-300">
+                              Talangan (Uang Pribadi)
+                            </span>
+                          )}
                         </div>
                         <p className="text-sm font-bold text-[#1E447C] mt-1">{entry.title}</p>
                         {entry.notes && (

@@ -1,6 +1,55 @@
 import { FinanceEntry } from "@/types";
 
 export const initialFinanceEntries: FinanceEntry[] = [
+  // --- 30 NOVEMBER 2026 ---
+  {
+    id: "FIN-INIT-19",
+    type: "expense",
+    title: "Beli bumbu shilin",
+    amount: 41100,
+    dayLabel: "30 Nov 2026",
+    notes: "Pakai uang pribadi / talangan (belum ambil dari kas)",
+    createdAt: "2026-11-30T10:02:00.000Z",
+  },
+  {
+    id: "FIN-INIT-18",
+    type: "expense",
+    title: "Beli risol matcha",
+    amount: 34000,
+    dayLabel: "30 Nov 2026",
+    notes: "Pakai uang pribadi / talangan (belum ambil dari kas)",
+    createdAt: "2026-11-30T10:01:00.000Z",
+  },
+
+  // --- 29 NOVEMBER 2026 & PT-PT PART 2 ---
+  {
+    id: "FIN-INIT-17",
+    type: "expense",
+    title: "Ayam ojak 2kg + bumbu 2 renceng",
+    amount: 124000,
+    dayLabel: "29 Nov 2026",
+    notes: "Pakai uang pribadi / talangan (belum ambil dari kas)",
+    createdAt: "2026-11-29T10:03:00.000Z",
+  },
+  {
+    id: "FIN-INIT-16",
+    type: "expense",
+    title: "Beli risol 3x",
+    amount: 64775,
+    dayLabel: "29 Nov 2026",
+    notes: "Pakai uang pribadi / talangan (belum ambil dari kas)",
+    createdAt: "2026-11-29T10:02:00.000Z",
+  },
+  {
+    id: "FIN-INIT-15",
+    type: "income",
+    title: "PT-PT Part 2 (2 Anggota x Rp 30.000)",
+    amount: 60000,
+    dayLabel: "29 Nov 2026",
+    notes: "Sudah bayar: Lituy, Raihan (7 anggota lain belum)",
+    createdAt: "2026-11-29T10:01:00.000Z",
+  },
+
   // --- 26 NOVEMBER 2026 ---
   {
     id: "FIN-INIT-14",
