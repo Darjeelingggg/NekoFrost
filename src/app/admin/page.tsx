@@ -64,7 +64,14 @@ export default function AdminPage() {
   const [finType, setFinType] = useState<"income" | "expense">("expense");
   const [finTitle, setFinTitle] = useState("");
   const [finAmount, setFinAmount] = useState("");
-  const [finDay, setFinDay] = useState("Kamis");
+  const [finDay, setFinDay] = useState(() =>
+    new Date().toLocaleDateString("id-ID", {
+      weekday: "long",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+    })
+  );
   const [finNotes, setFinNotes] = useState("");
   const [finFilter, setFinFilter] = useState<"all" | "income" | "expense">("all");
 
@@ -1159,7 +1166,7 @@ export default function AdminPage() {
                   />
                   <input
                     type="text"
-                    placeholder="Hari / Tgl (mis: Kamis)"
+                    placeholder="Hari, Tanggal (mis: Selasa, 1 Des 2026)"
                     value={finDay}
                     onChange={(e) => setFinDay(e.target.value)}
                     className="px-3 py-2 rounded-xl border border-[#D0D9E6] text-xs text-[#1E447C] bg-[#F8FAFC] focus:outline-none focus:ring-2 focus:ring-[#2B5EA9]"

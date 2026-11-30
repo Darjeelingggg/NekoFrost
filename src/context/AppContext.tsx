@@ -101,7 +101,7 @@ const LOCAL_STORAGE_PRODUCTS = "kwu_products_v25";
 const LOCAL_STORAGE_CART = "kwu_cart_v3";
 const LOCAL_STORAGE_ORDERS = "kwu_orders_v4";
 const LOCAL_STORAGE_LIKES = "kwu_likes_v1";
-const LOCAL_STORAGE_FINANCE = "kwu_finance_v5";
+const LOCAL_STORAGE_FINANCE = "kwu_finance_v6";
 
 // Daftar produk yang memiliki batasan kuota stok (Hanya varian Risol)
 // Boneless Chichick, Kentang Goreng, dan Minuman Yuzu tidak memiliki batasan stok
@@ -269,14 +269,8 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const mergeFinanceWithInitial = (cloudList: FinanceEntry[]): FinanceEntry[] => {
-    const updatedInitIds = new Set(["FIN-INIT-10", "FIN-INIT-16", "FIN-INIT-17", "FIN-INIT-18", "FIN-INIT-19"]);
-    const mapped = cloudList.map((e) => {
-      if (updatedInitIds.has(e.id)) {
-        const fresh = initialFinanceEntries.find((init) => init.id === e.id);
-        if (fresh) return fresh;
-      }
-      return e;
-    });
+    const initialMap = new Map(initialFinanceEntries.map((e) => [e.id, e]));
+    const mapped = cloudList.map((e) => initialMap.get(e.id) || e);
     const existingIds = new Set(mapped.map((e) => e.id));
     const missingInitial = initialFinanceEntries.filter((e) => !existingIds.has(e.id));
     return [...missingInitial, ...mapped].sort(
