@@ -153,7 +153,7 @@ export default function AdminPage() {
     },
   ];
 
-  // Sisipkan 2 pesanan offline Kamis tepat setelah #CHK-2001 & terapkan penyesuaian refund
+  // Sisipkan 2 pesanan offline Kamis tepat setelah #CHK-2001 & terapkan penyesuaian refund/koreksi
   const combinedOrders: AdminDisplayOrder[] = orders.map((o) => {
     if (o.id === "CHK-8675") {
       const refundAmount = 7000;
@@ -163,6 +163,22 @@ export default function AdminPage() {
         totalPrice: Math.max(0, o.totalPrice - refundAmount),
         refundAmount,
         refundNote: "Refund Rp 7.000 di bagian Boneless Chichick",
+      };
+    }
+    if (o.id === "CHK-6223") {
+      return {
+        ...o,
+        originalTotalPrice: o.totalPrice !== 12000 ? o.totalPrice : undefined,
+        totalPrice: 12000,
+        items: [
+          {
+            productId: "rsl-strawberry-keju",
+            productName: "Risol Strawberry Keju (Koreksi: 2x)",
+            price: 6000,
+            quantity: 2,
+          },
+        ],
+        refundNote: "Koreksi nominal dari Rp 6.000 menjadi Rp 12.000",
       };
     }
     return o;
@@ -722,8 +738,15 @@ export default function AdminPage() {
                             );
                           })}
                           {order.refundNote && (
-                            <div className="text-[11px] font-bold text-rose-700 bg-rose-50 px-2.5 py-1.5 rounded-lg border border-rose-200 mt-1">
-                              Note Refund: {order.refundNote} (Total jadi Rp {order.totalPrice.toLocaleString("id-ID")})
+                            <div
+                              className={`text-[11px] font-bold px-2.5 py-1.5 rounded-lg border mt-1 ${
+                                order.refundAmount
+                                  ? "text-rose-700 bg-rose-50 border-rose-200"
+                                  : "text-amber-800 bg-amber-50 border-amber-200"
+                              }`}
+                            >
+                              {order.refundAmount ? "Note Refund: " : "Catatan Koreksi: "}
+                              {order.refundNote} (Total jadi Rp {order.totalPrice.toLocaleString("id-ID")})
                             </div>
                           )}
                           {order.notes && (
@@ -901,8 +924,13 @@ export default function AdminPage() {
           const totalExpense = financeEntries
             .filter((e) => e.type === "expense")
             .reduce((s, e) => s + e.amount, 0);
-          const allTimeOrderRevenue = combinedOrders
-            .filter((o) => o.status !== "cancelled")
+          const activeOrders = combinedOrders.filter((o) => o.status !== "cancelled");
+          const allTimeOrderRevenue = activeOrders.reduce((s, o) => s + o.totalPrice, 0);
+          const qrisRevenue = activeOrders
+            .filter((o) => o.paymentMethod === "qris" || o.paymentMethod === "transfer")
+            .reduce((s, o) => s + o.totalPrice, 0);
+          const cashRevenue = activeOrders
+            .filter((o) => o.paymentMethod === "cash")
             .reduce((s, o) => s + o.totalPrice, 0);
           const netBalance = allTimeOrderRevenue + totalNoteIncome - totalExpense;
 
@@ -995,6 +1023,60 @@ export default function AdminPage() {
                     </span>
                     <span className="text-[10px] text-[#2B5EA9] block mt-0.5 font-semibold">
                       Total Pemasukan - Total Pengeluaran
+                    </span>
+                  </div>
+                </div>
+
+                {/* Baris 3: Rekap Metode Pembayaran (QRIS vs CASH) */}
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="bg-[#F4F8FC] p-3.5 rounded-2xl border border-[#D0D9E6] flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold text-[#2B5EA9] uppercase block">
+                        Penjualan via QRIS / Transfer (Masuk GoPay)
+                      </span>
+                      <span className="text-[10px] text-[#67778E]">
+                        Kamis: Rp{" "}
+                        {activeOrders
+                          .filter((o) => getOrderDay(o) === "Kamis" && o.paymentMethod !== "cash")
+                          .reduce((s, o) => s + o.totalPrice, 0)
+                          .toLocaleString("id-ID")}{" "}
+                        • Senin: Rp{" "}
+                        {activeOrders
+                          .filter((o) => getOrderDay(o) === "Senin" && o.paymentMethod !== "cash")
+                          .reduce((s, o) => s + o.totalPrice, 0)
+                          .toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <span className="text-base font-black text-[#1E447C]">
+                      Rp {qrisRevenue.toLocaleString("id-ID")}
+                    </span>
+                  </div>
+
+                  <div className="bg-[#FAF8F2] p-3.5 rounded-2xl border border-[#E2DDD0] flex items-center justify-between">
+                    <div>
+                      <span className="text-[10px] font-bold text-[#67778E] uppercase block">
+                        Penjualan via CASH / Tunai
+                      </span>
+                      <span className="text-[10px] text-[#67778E]">
+                        Kamis: Rp{" "}
+                        {activeOrders
+                          .filter((o) => getOrderDay(o) === "Kamis" && o.paymentMethod === "cash")
+                          .reduce((s, o) => s + o.totalPrice, 0)
+                          .toLocaleString("id-ID")}{" "}
+                        • Senin: Rp{" "}
+                        {activeOrders
+                          .filter((o) => getOrderDay(o) === "Senin" && o.paymentMethod === "cash")
+                          .reduce((s, o) => s + o.totalPrice, 0)
+                          .toLocaleString("id-ID")}{" "}
+                        • Selasa: Rp{" "}
+                        {activeOrders
+                          .filter((o) => getOrderDay(o) === "Selasa" && o.paymentMethod === "cash")
+                          .reduce((s, o) => s + o.totalPrice, 0)
+                          .toLocaleString("id-ID")}
+                      </span>
+                    </div>
+                    <span className="text-base font-black text-[#1E447C]">
+                      Rp {cashRevenue.toLocaleString("id-ID")}
                     </span>
                   </div>
                 </div>
