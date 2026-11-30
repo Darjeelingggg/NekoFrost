@@ -101,6 +101,7 @@ export default function AdminPage() {
   type AdminDisplayOrder = Omit<(typeof orders)[number], "pickupDay"> & {
     pickupDay?: "Senin" | "Selasa" | "Kamis";
     isOffline?: boolean;
+    movedToGopay?: boolean;
     refundAmount?: number;
     refundNote?: string;
     originalTotalPrice?: number;
@@ -128,6 +129,7 @@ export default function AdminPage() {
       status: "completed",
       createdAt: "2026-11-26T13:14:00+07:00",
       isOffline: true,
+      movedToGopay: true,
     },
     {
       id: "OFFLINE-KAMIS-2",
@@ -150,15 +152,19 @@ export default function AdminPage() {
       status: "completed",
       createdAt: "2026-11-26T13:13:00+07:00",
       isOffline: true,
+      movedToGopay: true,
     },
   ];
 
   // Sisipkan 2 pesanan offline Kamis tepat setelah #CHK-2001 & terapkan penyesuaian refund/koreksi
+  const gopayMovedIds = ["OFFLINE-KAMIS-1", "OFFLINE-KAMIS-2", "CHK-5951", "CHK-5661"];
   const combinedOrders: AdminDisplayOrder[] = orders.map((o) => {
+    const movedToGopay = gopayMovedIds.includes(o.id);
     if (o.id === "CHK-8675") {
       const refundAmount = 7000;
       return {
         ...o,
+        movedToGopay,
         originalTotalPrice: o.totalPrice,
         totalPrice: Math.max(0, o.totalPrice - refundAmount),
         refundAmount,
@@ -168,6 +174,7 @@ export default function AdminPage() {
     if (o.id === "CHK-6223") {
       return {
         ...o,
+        movedToGopay,
         originalTotalPrice: o.totalPrice !== 12000 ? o.totalPrice : undefined,
         totalPrice: 12000,
         items: [
@@ -181,7 +188,7 @@ export default function AdminPage() {
         refundNote: "Koreksi nominal dari Rp 6.000 menjadi Rp 12.000",
       };
     }
-    return o;
+    return { ...o, movedToGopay };
   });
   const chk2001Idx = combinedOrders.findIndex((o) => o.id === "CHK-2001");
   if (chk2001Idx !== -1) {
@@ -696,6 +703,11 @@ export default function AdminPage() {
                           </span>
                           <span>
                             <b>Pembayaran:</b> {order.paymentMethod.toUpperCase()}
+                            {order.movedToGopay && (
+                              <span className="ml-1.5 inline-block text-[10px] font-bold px-1.5 py-0.5 rounded bg-sky-100 text-sky-800 border border-sky-200">
+                                Masuk GoPay
+                              </span>
+                            )}
                           </span>
                           {order.paymentProofUrl && (
                             <button
@@ -926,11 +938,13 @@ export default function AdminPage() {
             .reduce((s, e) => s + e.amount, 0);
           const activeOrders = combinedOrders.filter((o) => o.status !== "cancelled");
           const allTimeOrderRevenue = activeOrders.reduce((s, o) => s + o.totalPrice, 0);
-          const qrisRevenue = activeOrders
-            .filter((o) => o.paymentMethod === "qris" || o.paymentMethod === "transfer")
+          const isInGopay = (o: AdminDisplayOrder) =>
+            o.paymentMethod === "qris" || o.paymentMethod === "transfer" || Boolean(o.movedToGopay);
+          const gopayGrossRevenue = activeOrders
+            .filter(isInGopay)
             .reduce((s, o) => s + o.totalPrice, 0);
-          const cashRevenue = activeOrders
-            .filter((o) => o.paymentMethod === "cash")
+          const cashRemainingRevenue = activeOrders
+            .filter((o) => !isInGopay(o))
             .reduce((s, o) => s + o.totalPrice, 0);
           const netBalance = allTimeOrderRevenue + totalNoteIncome - totalExpense;
 
@@ -1027,56 +1041,59 @@ export default function AdminPage() {
                   </div>
                 </div>
 
-                {/* Baris 3: Rekap Metode Pembayaran (QRIS vs CASH) */}
+                {/* Baris 3: Rekap Metode Pembayaran (GoPay vs Sisa Cash Tunai) */}
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                  <div className="bg-[#F4F8FC] p-3.5 rounded-2xl border border-[#D0D9E6] flex items-center justify-between">
+                  <div className="bg-[#F4F8FC] p-3.5 rounded-2xl border border-[#D0D9E6] flex items-center justify-between gap-2">
                     <div>
                       <span className="text-[10px] font-bold text-[#2B5EA9] uppercase block">
-                        Penjualan via QRIS / Transfer (Masuk GoPay)
+                        Masuk GoPay (QRIS + Cash Disetor)
                       </span>
-                      <span className="text-[10px] text-[#67778E]">
+                      <span className="text-[10px] text-[#67778E] block">
                         Kamis: Rp{" "}
                         {activeOrders
-                          .filter((o) => getOrderDay(o) === "Kamis" && o.paymentMethod !== "cash")
+                          .filter((o) => getOrderDay(o) === "Kamis" && isInGopay(o))
                           .reduce((s, o) => s + o.totalPrice, 0)
                           .toLocaleString("id-ID")}{" "}
                         • Senin: Rp{" "}
                         {activeOrders
-                          .filter((o) => getOrderDay(o) === "Senin" && o.paymentMethod !== "cash")
+                          .filter((o) => getOrderDay(o) === "Senin" && isInGopay(o))
                           .reduce((s, o) => s + o.totalPrice, 0)
                           .toLocaleString("id-ID")}
                       </span>
+                      <span className="text-[10px] text-[#2B5EA9] font-semibold block mt-0.5">
+                        Setelah bayar Ayam Ojak (Rp 105.000): Rp {Math.max(0, gopayGrossRevenue - 105000).toLocaleString("id-ID")}
+                      </span>
                     </div>
-                    <span className="text-base font-black text-[#1E447C]">
-                      Rp {qrisRevenue.toLocaleString("id-ID")}
+                    <span className="text-base font-black text-[#1E447C] whitespace-nowrap">
+                      Rp {gopayGrossRevenue.toLocaleString("id-ID")}
                     </span>
                   </div>
 
-                  <div className="bg-[#FAF8F2] p-3.5 rounded-2xl border border-[#E2DDD0] flex items-center justify-between">
+                  <div className="bg-[#FAF8F2] p-3.5 rounded-2xl border border-[#E2DDD0] flex items-center justify-between gap-2">
                     <div>
                       <span className="text-[10px] font-bold text-[#67778E] uppercase block">
-                        Penjualan via CASH / Tunai
+                        Sisa CASH Tunai (Belum Masuk GoPay)
                       </span>
                       <span className="text-[10px] text-[#67778E]">
                         Kamis: Rp{" "}
                         {activeOrders
-                          .filter((o) => getOrderDay(o) === "Kamis" && o.paymentMethod === "cash")
+                          .filter((o) => getOrderDay(o) === "Kamis" && !isInGopay(o))
                           .reduce((s, o) => s + o.totalPrice, 0)
                           .toLocaleString("id-ID")}{" "}
                         • Senin: Rp{" "}
                         {activeOrders
-                          .filter((o) => getOrderDay(o) === "Senin" && o.paymentMethod === "cash")
+                          .filter((o) => getOrderDay(o) === "Senin" && !isInGopay(o))
                           .reduce((s, o) => s + o.totalPrice, 0)
                           .toLocaleString("id-ID")}{" "}
                         • Selasa: Rp{" "}
                         {activeOrders
-                          .filter((o) => getOrderDay(o) === "Selasa" && o.paymentMethod === "cash")
+                          .filter((o) => getOrderDay(o) === "Selasa" && !isInGopay(o))
                           .reduce((s, o) => s + o.totalPrice, 0)
                           .toLocaleString("id-ID")}
                       </span>
                     </div>
-                    <span className="text-base font-black text-[#1E447C]">
-                      Rp {cashRevenue.toLocaleString("id-ID")}
+                    <span className="text-base font-black text-[#1E447C] whitespace-nowrap">
+                      Rp {cashRemainingRevenue.toLocaleString("id-ID")}
                     </span>
                   </div>
                 </div>
