@@ -14,6 +14,7 @@ import {
   saveCloudProductState,
   saveCloudFinanceEntries,
   CloudProductState,
+  PRODUCT_STATE_VERSION,
 } from "@/lib/orderService";
 
 interface AppContextType {
@@ -97,15 +98,23 @@ interface AppContextType {
 
 const AppContext = createContext<AppContextType | undefined>(undefined);
 
-const LOCAL_STORAGE_PRODUCTS = "kwu_products_v25";
+const LOCAL_STORAGE_PRODUCTS = "kwu_products_v26";
 const LOCAL_STORAGE_CART = "kwu_cart_v3";
 const LOCAL_STORAGE_ORDERS = "kwu_orders_v4";
 const LOCAL_STORAGE_LIKES = "kwu_likes_v1";
 const LOCAL_STORAGE_FINANCE = "kwu_finance_v6";
 
-// Daftar produk yang memiliki batasan kuota stok (Hanya varian Risol)
-// Boneless Chichick, Kentang Goreng, dan Minuman Yuzu tidak memiliki batasan stok
+// Daftar produk yang memiliki batasan kuota stok (Boneless Chichick, Kentang, Paket terkait, & Risol)
+// Minuman Yuzu tetap tanpa batasan stok
 export const LIMITED_STOCK_PRODUCT_IDS = [
+  "chk-ori",
+  "chk-keju",
+  "chk-kentang",
+  "ktg-ori",
+  "ktg-keju",
+  "pkt-komplit",
+  "pkt-hemat",
+  "pkt-snack",
   "rsl-coklat-keju",
   "rsl-strawberry-keju",
   "rsl-matcha",
@@ -249,8 +258,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
     currentList: Product[],
     cloudState: CloudProductState
   ): Product[] => {
+    const isFreshVersion = (cloudState.version ?? 1) >= PRODUCT_STATE_VERSION;
     const mergedInitial = initialProducts.map((initP) => {
       const existing = currentList.find((p) => p.id === initP.id) || initP;
+      if (!isFreshVersion) return existing;
       const ov = cloudState.overrides[initP.id];
       if (!ov) return existing;
       return {
@@ -407,16 +418,22 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Waktu restock Risol Coklat (25 Nov 2026 20:15 WIB) -> Stok awal restock menjadi 6
   const RISOL_COKLAT_RESTOCK_TIME = new Date("2026-11-25T13:15:00Z").getTime();
+  // Waktu restock Market Day Boneless Chichick & Kentang (2 Des 2026 23:25 WIB) -> Stok awal 10
+  const MARKET_DAY_RESTOCK_TIME = new Date("2026-12-02T16:25:00Z").getTime();
 
   // Helper: Hitung jumlah terpakai dari masing-masing bahan mentah / komponen
   const getIngredientUsage = (ingredient: keyof ProductRequirement): number => {
     return orders
       .filter((o) => {
         if (o.status === "cancelled") return false;
+        const orderTime = new Date(o.createdAt).getTime();
         // Khusus Risol Coklat, hanya hitung pesanan setelah restock agar sisa stok menjadi 6
         if (ingredient === "risolCoklat") {
-          const orderTime = new Date(o.createdAt).getTime();
           return orderTime >= RISOL_COKLAT_RESTOCK_TIME;
+        }
+        // Khusus Boneless Chichick & Kentang, mulai hitung ulang dari stok 10 Market Day
+        if (ingredient === "chicken" || ingredient === "kentang") {
+          return o.pickupDay === "Market Day" || orderTime >= MARKET_DAY_RESTOCK_TIME;
         }
         return true;
       })
@@ -434,13 +451,13 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
 
   // Helper: Hitung sisa stok bahan mentah / komponen
   const getIngredientRemaining = (ingredient: keyof ProductRequirement): number => {
-    let baseStock = 7;
+    let baseStock = 10;
     if (ingredient === "chicken") {
       const p = products.find((prod) => prod.id === "chk-ori");
-      baseStock = typeof p?.stock === "number" ? p.stock : 7;
+      baseStock = typeof p?.stock === "number" ? p.stock : 10;
     } else if (ingredient === "kentang") {
       const p = products.find((prod) => prod.id === "ktg-ori");
-      baseStock = typeof p?.stock === "number" ? p.stock : 7;
+      baseStock = typeof p?.stock === "number" ? p.stock : 10;
     } else if (ingredient === "yuzu") {
       const p = products.find((prod) => prod.id === "yuzu-ori");
       baseStock = typeof p?.stock === "number" ? p.stock : 5;
@@ -487,14 +504,14 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   };
 
   const getProductStock = (productId: string): number => {
-    // Boneless Chichick, Kentang, dan Yuzu tidak ada batasan stok
+    // Minuman Yuzu tidak ada batasan stok
     if (!hasStockLimit(productId)) {
       return 999;
     }
 
     const prod = products.find((p) => p.id === productId);
     if (!prod) return 0;
-    const ownStock = typeof prod.stock === "number" ? prod.stock : 5;
+    const ownStock = typeof prod.stock === "number" ? prod.stock : 10;
 
     const req = PRODUCT_REQUIREMENTS[productId];
     if (!req) {
@@ -507,8 +524,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       return Math.max(0, ownStock - directOrders);
     }
 
-    // Khusus Risol: dibatasi ketersediaan bahan isian risol & paket risol
+    // Dibatasi ketersediaan bahan komponen (Ayam, Kentang, dan Risol)
     const limits: number[] = [ownStock];
+    if (req.chicken) limits.push(Math.floor(getIngredientRemaining("chicken") / req.chicken));
+    if (req.kentang) limits.push(Math.floor(getIngredientRemaining("kentang") / req.kentang));
     if (req.risolCoklat) limits.push(Math.floor(getIngredientRemaining("risolCoklat") / req.risolCoklat));
     if (req.risolStrawberry) limits.push(Math.floor(getIngredientRemaining("risolStrawberry") / req.risolStrawberry));
     if (req.risolMatcha) limits.push(Math.floor(getIngredientRemaining("risolMatcha") / req.risolMatcha));
@@ -527,7 +546,7 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
   const validateCartAgainstStock = (
     itemsToCheck: { productId: string; quantity: number }[]
   ): { valid: boolean; errorItem?: string; remaining?: number } => {
-    // 1. Cek langsung setiap produk di keranjang yang memiliki batasan stok (Risol)
+    // 1. Cek langsung setiap produk di keranjang yang memiliki batasan stok
     for (const item of itemsToCheck) {
       if (hasStockLimit(item.productId)) {
         const remaining = getProductStock(item.productId);
@@ -538,8 +557,10 @@ export function AppProvider({ children }: { children: React.ReactNode }) {
       }
     }
 
-    // 2. Cek total kebutuhan bahan yang terbatas (Risol)
+    // 2. Cek total kebutuhan bahan yang terbatas (Ayam, Kentang, Risol)
     const limitedIngredients: (keyof ProductRequirement)[] = [
+      "chicken",
+      "kentang",
       "risolCoklat",
       "risolStrawberry",
       "risolMatcha",

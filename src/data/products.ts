@@ -14,8 +14,9 @@ export const initialProducts: Product[] = [
     portion: "Combo Kenyang",
     calories: "580 kcal",
     likes: 890,
-    available: false,
+    available: true,
     image: "/images/paket-komplit.png",
+    stock: 10,
   },
   {
     id: "pkt-hemat",
@@ -29,8 +30,9 @@ export const initialProducts: Product[] = [
     portion: "1 Porsi + Minum",
     calories: "450 kcal",
     likes: 672,
-    available: false,
+    available: true,
     image: "/images/paket-komplit.png",
+    stock: 10,
   },
   {
     id: "pkt-snack",
@@ -44,8 +46,9 @@ export const initialProducts: Product[] = [
     portion: "Snack + Minum",
     calories: "380 kcal",
     likes: 415,
-    available: false,
+    available: true,
     image: "/images/paket-komplit.png",
+    stock: 10,
   },
   {
     id: "pkt-risol",
@@ -76,8 +79,9 @@ export const initialProducts: Product[] = [
     portion: "1 Box",
     calories: "320 kcal",
     likes: 520,
-    available: false,
+    available: true,
     image: "/images/chichick-box.png",
+    stock: 10,
   },
   {
     id: "chk-keju",
@@ -90,8 +94,9 @@ export const initialProducts: Product[] = [
     portion: "1 Box + Saus Keju",
     calories: "390 kcal",
     likes: 740,
-    available: false,
+    available: true,
     image: "/images/chichick-keju.png",
+    stock: 10,
   },
   {
     id: "chk-kentang",
@@ -104,8 +109,9 @@ export const initialProducts: Product[] = [
     portion: "Ayam + Kentang",
     calories: "490 kcal",
     likes: 610,
-    available: false,
+    available: true,
     image: "/images/chichick-kentang.png",
+    stock: 10,
   },
 
   // --- MENU SATUAN: KENTANG GORENG ---
@@ -122,6 +128,7 @@ export const initialProducts: Product[] = [
     likes: 310,
     available: true,
     image: "/images/kentang-box.png",
+    stock: 10,
   },
   {
     id: "ktg-keju",
@@ -136,6 +143,7 @@ export const initialProducts: Product[] = [
     likes: 480,
     available: true,
     image: "/images/kentang-keju.png",
+    stock: 10,
   },
 
   // --- MENU SATUAN: RISOL MANIS ---

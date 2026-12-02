@@ -3,6 +3,7 @@ import { Order, OrderStatus, Product, FinanceEntry } from "@/types";
 
 export const PRODUCT_STATE_ORDER_ID = "SYS-PRODUCT-STATE";
 export const FINANCE_LEDGER_ORDER_ID = "SYS-FINANCE-LEDGER";
+export const PRODUCT_STATE_VERSION = 2;
 
 export interface CloudProductOverride {
   available: boolean;
@@ -11,6 +12,7 @@ export interface CloudProductOverride {
 }
 
 export interface CloudProductState {
+  version?: number;
   overrides: Record<string, CloudProductOverride>;
   customProducts: Product[];
 }
@@ -264,7 +266,11 @@ export async function saveCloudProductState(
       }
     }
 
-    const payload: CloudProductState = { overrides, customProducts };
+    const payload: CloudProductState = {
+      version: PRODUCT_STATE_VERSION,
+      overrides,
+      customProducts,
+    };
     const notesStr = JSON.stringify(payload);
 
     // Coba update dulu; jika baris belum ada, baru insert
