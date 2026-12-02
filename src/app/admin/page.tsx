@@ -57,7 +57,7 @@ export default function AdminPage() {
   } | null>(null);
 
   const [statusFilter, setStatusFilter] = useState<string>("all");
-  const [dayFilter, setDayFilter] = useState<"all" | "Kamis" | "Senin" | "Selasa">("all");
+  const [dayFilter, setDayFilter] = useState<"all" | "Kamis" | "Senin" | "Selasa" | "Market Day">("all");
   const [activeTab, setActiveTab] = useState<"orders" | "products" | "finance">("orders");
 
   // Finance ledger state
@@ -99,14 +99,14 @@ export default function AdminPage() {
   };
 
   const mondayOverrideIds = ["CHK-3150", "CHK-4451", "CHK-2001", "CHK-7932"];
-  const getOrderDay = (order: { id: string; pickupDay?: "Senin" | "Selasa" | "Kamis" }): "Senin" | "Selasa" | "Kamis" => {
+  const getOrderDay = (order: { id: string; pickupDay?: "Senin" | "Selasa" | "Kamis" | "Market Day" }): "Senin" | "Selasa" | "Kamis" | "Market Day" => {
     if (order.pickupDay) return order.pickupDay;
     if (mondayOverrideIds.includes(order.id)) return "Senin";
     return "Kamis";
   };
 
   type AdminDisplayOrder = Omit<(typeof orders)[number], "pickupDay"> & {
-    pickupDay?: "Senin" | "Selasa" | "Kamis";
+    pickupDay?: "Senin" | "Selasa" | "Kamis" | "Market Day";
     isOffline?: boolean;
     movedToGopay?: boolean;
     refundAmount?: number;
@@ -197,12 +197,37 @@ export default function AdminPage() {
     }
     return { ...o, movedToGopay };
   });
+
+  const manualTuesdayLilyOrder: AdminDisplayOrder = {
+    id: "MANUAL-SELASA-LILY",
+    customerName: "lily",
+    customerPhone: "-",
+    orderType: "pickup",
+    pickupDay: "Selasa",
+    deliveryLocation: "Ambil Sendiri di Lobby",
+    notes: "Catatan hari Selasa: lily beli Boneless Chichick (QRIS Rp 13.000)",
+    items: [
+      {
+        productId: "chk-ori",
+        productName: "Boneless Chichick Original",
+        price: 13000,
+        quantity: 1,
+      },
+    ],
+    totalPrice: 13000,
+    paymentMethod: "qris",
+    status: "completed",
+    createdAt: "2026-12-01T12:00:00+07:00",
+    isOffline: true,
+  };
+
   const chk2001Idx = combinedOrders.findIndex((o) => o.id === "CHK-2001");
   if (chk2001Idx !== -1) {
     combinedOrders.splice(chk2001Idx + 1, 0, ...offlineThursdayOrders);
   } else {
     combinedOrders.push(...offlineThursdayOrders);
   }
+  combinedOrders.unshift(manualTuesdayLilyOrder);
 
   const grossFilteredRevenue = combinedOrders
     .filter(
@@ -490,6 +515,7 @@ export default function AdminPage() {
                   { id: "Kamis", label: "Kamis" },
                   { id: "Senin", label: "Senin" },
                   { id: "Selasa", label: "Selasa" },
+                  { id: "Market Day", label: "Market Day" },
                 ] as const
               ).map((d) => (
                 <button
@@ -618,6 +644,7 @@ export default function AdminPage() {
                     { id: "Kamis", label: "Hari Kamis", activeClass: "bg-orange-500 text-white border-orange-500" },
                     { id: "Senin", label: "Hari Senin", activeClass: "bg-sky-600 text-white border-sky-600" },
                     { id: "Selasa", label: "Hari Selasa", activeClass: "bg-fuchsia-600 text-white border-fuchsia-600" },
+                    { id: "Market Day", label: "✨ Market Day", activeClass: "bg-emerald-600 text-white border-emerald-600" },
                   ] as const
                 ).map((d) => (
                   <button
@@ -659,7 +686,9 @@ export default function AdminPage() {
                       ? { bg: "bg-sky-100 border-sky-300", text: "text-sky-800", label: "Hari Senin" }
                       : effectivePickupDay === "Selasa"
                         ? { bg: "bg-fuchsia-100 border-fuchsia-300", text: "text-fuchsia-800", label: "Hari Selasa" }
-                        : { bg: "bg-orange-100 border-orange-300", text: "text-orange-800", label: "Hari Kamis" };
+                        : effectivePickupDay === "Market Day"
+                          ? { bg: "bg-emerald-100 border-emerald-300", text: "text-emerald-800", label: "✨ Market Day" }
+                          : { bg: "bg-orange-100 border-orange-300", text: "text-orange-800", label: "Hari Kamis" };
                   const cleanPhone = order.customerPhone.replace(/[^0-9]/g, "");
                   const waNumber = cleanPhone.startsWith("0")
                     ? "62" + cleanPhone.slice(1)
@@ -706,7 +735,10 @@ export default function AdminPage() {
                             <b>Pengambilan:</b>{" "}
                             {order.orderType === "delivery"
                               ? `Antar ke ${order.deliveryLocation}`
-                              : "Ambil Sendiri di Lobby"}
+                              : order.deliveryLocation ||
+                                (effectivePickupDay === "Market Day"
+                                  ? "Ambil Sendiri di Booth NekoFrost"
+                                  : "Ambil Sendiri di Lobby")}
                           </span>
                           <span>
                             <b>Pembayaran:</b> {order.paymentMethod.toUpperCase()}

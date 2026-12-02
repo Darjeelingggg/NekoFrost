@@ -29,9 +29,16 @@ export default function OrderSuccessModal() {
   const deliveryMethodText =
     latestOrder.orderType === "delivery"
       ? `Diantar ke ${latestOrder.deliveryLocation || "Kelas"}`
-      : "Ambil Sendiri di Lobby";
+      : latestOrder.deliveryLocation ||
+        (latestOrder.pickupDay === "Market Day"
+          ? "Ambil Sendiri di Booth NekoFrost"
+          : "Ambil Sendiri di Lobby");
 
-  const pickupDayText = latestOrder.pickupDay ? `Hari ${latestOrder.pickupDay}` : "-";
+  const pickupDayText = latestOrder.pickupDay
+    ? latestOrder.pickupDay === "Market Day"
+      ? "Market Day (Booth NekoFrost)"
+      : `Hari ${latestOrder.pickupDay}`
+    : "-";
 
   const paymentMethodText =
     latestOrder.paymentMethod === "qris"
@@ -107,7 +114,7 @@ Mohon segera diproses ya kak, terima kasih!`;
               <div className="flex justify-between">
                 <span className="text-[#7C8B9E]">Hari Pengambilan:</span>
                 <span className="font-semibold text-[#1E447C]">
-                  Hari {latestOrder.pickupDay}
+                  {latestOrder.pickupDay === "Market Day" ? "✨ Market Day" : `Hari ${latestOrder.pickupDay}`}
                 </span>
               </div>
             )}

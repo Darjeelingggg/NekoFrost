@@ -31,7 +31,7 @@ export interface Order {
   customerName: string;
   customerPhone: string;
   orderType: 'pickup' | 'delivery';
-  pickupDay?: 'Senin' | 'Selasa';
+  pickupDay?: 'Senin' | 'Selasa' | 'Market Day';
   deliveryLocation?: string;
   notes?: string;
   items: {

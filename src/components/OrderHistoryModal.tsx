@@ -116,8 +116,15 @@ export default function OrderHistoryModal() {
                       <span className="truncate">
                         {order.orderType === "delivery"
                           ? order.deliveryLocation || "Diantar"
-                          : "Ambil di Lobby"}
-                        {order.pickupDay ? ` • Hari ${order.pickupDay}` : ""}
+                          : order.deliveryLocation ||
+                            (order.pickupDay === "Market Day"
+                              ? "Ambil di Booth NekoFrost"
+                              : "Ambil di Lobby")}
+                        {order.pickupDay
+                          ? order.pickupDay === "Market Day"
+                            ? " • ✨ Market Day"
+                            : ` • Hari ${order.pickupDay}`
+                          : ""}
                       </span>
                     </div>
 

@@ -25,7 +25,7 @@ export default function CheckoutModal() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [orderType, setOrderType] = useState<"pickup" | "delivery">("pickup");
-  const [pickupDay, setPickupDay] = useState<"Senin" | "Selasa" | "">("");
+  const [pickupDay, setPickupDay] = useState<"Senin" | "Selasa" | "Market Day" | "">("");
   const [deliveryLocation, setDeliveryLocation] = useState("");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"qris" | "transfer" | "cash">("qris");
@@ -117,7 +117,7 @@ export default function CheckoutModal() {
       return;
     }
     if (!pickupDay) {
-      alert("Mohon pilih hari pengambilan terlebih dahulu (Senin atau Selasa).");
+      alert("Mohon pilih hari pengambilan terlebih dahulu (Senin, Selasa, atau Market Day).");
       return;
     }
     if (orderType === "delivery" && !deliveryLocation.trim()) {
@@ -153,7 +153,12 @@ export default function CheckoutModal() {
         customerPhone,
         orderType,
         pickupDay,
-        deliveryLocation: orderType === "delivery" ? deliveryLocation : "Ambil Sendiri di Lobby",
+        deliveryLocation:
+          orderType === "delivery"
+            ? deliveryLocation
+            : pickupDay === "Market Day"
+            ? "Ambil Sendiri di Booth NekoFrost"
+            : "Ambil Sendiri di Lobby",
         notes,
         items: cart.map((item) => ({
           productId: item.product.id,
@@ -304,6 +309,24 @@ export default function CheckoutModal() {
                   </button>
                 ))}
               </div>
+              <button
+                type="button"
+                onClick={() => setPickupDay("Market Day")}
+                className={`mt-2 w-full py-2.5 px-3 rounded-xl border text-center text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                  pickupDay === "Market Day"
+                    ? "border-[#1E447C] bg-gradient-to-r from-[#2B5EA9] to-[#1E447C] text-white shadow-sm"
+                    : "border-[#EBA9B5] bg-[#FDF5F7] text-[#1E447C] hover:bg-[#F9E6EB]"
+                }`}
+              >
+                <span>✨ Hari Spesial: Market Day</span>
+                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
+                  pickupDay === "Market Day"
+                    ? "bg-[#EBA9B5] text-[#1E447C]"
+                    : "bg-[#EBA9B5]/40 text-[#1E447C]"
+                }`}>
+                  Ambil di Booth NekoFrost
+                </span>
+              </button>
             </div>
 
             <div className="grid grid-cols-2 gap-2">
@@ -319,7 +342,7 @@ export default function CheckoutModal() {
                 <div>
                   <span className="text-xs font-bold block">Ambil Sendiri</span>
                   <span className={`text-[10px] block mt-0.5 ${orderType === "pickup" ? "text-gray-200" : "text-[#7C8B9E]"}`}>
-                    Di Lobby
+                    {pickupDay === "Market Day" ? "Di Booth NekoFrost" : "Di Lobby"}
                   </span>
                 </div>
               </button>

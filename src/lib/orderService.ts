@@ -32,10 +32,14 @@ export interface DatabaseOrderRow {
 
 export function mapRowToOrder(row: DatabaseOrderRow): Order {
   let rawLoc = row.delivery_location || "";
-  let pickupDay: "Senin" | "Selasa" | undefined;
-  const dayMatch = rawLoc.match(/\s*\[Hari:\s*(Senin|Selasa)\]/i);
+  let pickupDay: "Senin" | "Selasa" | "Market Day" | undefined;
+  const dayMatch = rawLoc.match(/\s*\[Hari:\s*(Senin|Selasa|Market Day)\]/i);
   if (dayMatch) {
-    pickupDay = (dayMatch[1].charAt(0).toUpperCase() + dayMatch[1].slice(1).toLowerCase()) as "Senin" | "Selasa";
+    const rawDay = dayMatch[1].toLowerCase();
+    pickupDay =
+      rawDay === "market day"
+        ? "Market Day"
+        : ((rawDay.charAt(0).toUpperCase() + rawDay.slice(1)) as "Senin" | "Selasa");
     rawLoc = rawLoc.replace(dayMatch[0], "").trim();
   }
 
