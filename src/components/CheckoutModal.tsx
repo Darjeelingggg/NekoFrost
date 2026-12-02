@@ -25,7 +25,7 @@ export default function CheckoutModal() {
   const [customerName, setCustomerName] = useState("");
   const [customerPhone, setCustomerPhone] = useState("");
   const [orderType, setOrderType] = useState<"pickup" | "delivery">("pickup");
-  const [pickupDay, setPickupDay] = useState<"Senin" | "Selasa" | "Market Day" | "">("");
+  const [pickupDay, setPickupDay] = useState<"Senin" | "Selasa" | "Market Day" | "">("Market Day");
   const [deliveryLocation, setDeliveryLocation] = useState("");
   const [notes, setNotes] = useState("");
   const [paymentMethod, setPaymentMethod] = useState<"qris" | "transfer" | "cash">("qris");
@@ -298,12 +298,8 @@ export default function CheckoutModal() {
                   <button
                     key={day}
                     type="button"
-                    onClick={() => setPickupDay(day)}
-                    className={`py-2.5 px-3 rounded-xl border text-center text-xs font-bold transition-all ${
-                      pickupDay === day
-                        ? "border-[#2B5EA9] bg-[#2B5EA9] text-white shadow-sm"
-                        : "border-[#D0D9E6] bg-[#F8FAFC] text-[#1E447C] hover:border-[#2B5EA9]/50"
-                    }`}
+                    disabled
+                    className="py-2.5 px-3 rounded-xl border border-[#E2DDD0] bg-neutral-100 text-neutral-400 text-center text-xs font-bold opacity-55 cursor-not-allowed"
                   >
                     Hari {day}
                   </button>
@@ -311,25 +307,21 @@ export default function CheckoutModal() {
               </div>
               <button
                 type="button"
-                onClick={() => setPickupDay("Market Day")}
-                className={`mt-2 w-full py-2.5 px-3 rounded-xl border text-center text-xs font-bold transition-all flex items-center justify-center gap-1.5 ${
+                onClick={() => {
+                  setPickupDay("Market Day");
+                  setOrderType("pickup");
+                }}
+                className={`mt-2 w-full py-2.5 px-3 rounded-xl border text-center text-xs font-bold transition-all flex items-center justify-center ${
                   pickupDay === "Market Day"
                     ? "border-[#1E447C] bg-gradient-to-r from-[#2B5EA9] to-[#1E447C] text-white shadow-sm"
                     : "border-[#EBA9B5] bg-[#FDF5F7] text-[#1E447C] hover:bg-[#F9E6EB]"
                 }`}
               >
                 <span>✨ Hari Spesial: Market Day</span>
-                <span className={`text-[10px] px-2 py-0.5 rounded-full font-bold ${
-                  pickupDay === "Market Day"
-                    ? "bg-[#EBA9B5] text-[#1E447C]"
-                    : "bg-[#EBA9B5]/40 text-[#1E447C]"
-                }`}>
-                  Ambil di Booth NekoFrost
-                </span>
               </button>
             </div>
 
-            <div className="grid grid-cols-2 gap-2">
+            <div className={`grid gap-2 ${pickupDay === "Market Day" ? "grid-cols-1" : "grid-cols-2"}`}>
               <button
                 type="button"
                 onClick={() => setOrderType("pickup")}
@@ -347,22 +339,24 @@ export default function CheckoutModal() {
                 </div>
               </button>
 
-              <button
-                type="button"
-                onClick={() => setOrderType("delivery")}
-                className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all ${orderType === "delivery"
-                  ? "border-[#2B5EA9] bg-[#2B5EA9] text-white shadow-sm"
-                  : "border-[#D0D9E6] bg-[#F8FAFC] text-[#1E447C] hover:border-[#2B5EA9]/50"
-                  }`}
-              >
-                <MapPin className="w-5 h-5 mb-1.5 text-[#EBA9B5]" />
-                <div>
-                  <span className="text-xs font-bold block">Diantar (Delivery)</span>
-                  <span className={`text-[10px] block mt-0.5 ${orderType === "delivery" ? "text-gray-200" : "text-[#7C8B9E]"}`}>
-                    Antar ke Ruang Kelas
-                  </span>
-                </div>
-              </button>
+              {pickupDay !== "Market Day" && (
+                <button
+                  type="button"
+                  onClick={() => setOrderType("delivery")}
+                  className={`p-3 rounded-xl border text-left flex flex-col justify-between transition-all ${orderType === "delivery"
+                    ? "border-[#2B5EA9] bg-[#2B5EA9] text-white shadow-sm"
+                    : "border-[#D0D9E6] bg-[#F8FAFC] text-[#1E447C] hover:border-[#2B5EA9]/50"
+                    }`}
+                >
+                  <MapPin className="w-5 h-5 mb-1.5 text-[#EBA9B5]" />
+                  <div>
+                    <span className="text-xs font-bold block">Diantar (Delivery)</span>
+                    <span className={`text-[10px] block mt-0.5 ${orderType === "delivery" ? "text-gray-200" : "text-[#7C8B9E]"}`}>
+                      Antar ke Ruang Kelas
+                    </span>
+                  </div>
+                </button>
+              )}
             </div>
 
             {orderType === "delivery" && (

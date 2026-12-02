@@ -199,13 +199,12 @@ export default function AdminPage() {
   });
 
   const manualTuesdayLilyOrder: AdminDisplayOrder = {
-    id: "MANUAL-SELASA-LILY",
+    id: "CHK-6821",
     customerName: "lily",
     customerPhone: "-",
     orderType: "pickup",
     pickupDay: "Selasa",
     deliveryLocation: "Ambil Sendiri di Lobby",
-    notes: "Catatan hari Selasa: lily beli Boneless Chichick (QRIS Rp 13.000)",
     items: [
       {
         productId: "chk-ori",
@@ -218,7 +217,6 @@ export default function AdminPage() {
     paymentMethod: "qris",
     status: "completed",
     createdAt: "2026-12-01T12:00:00+07:00",
-    isOffline: true,
   };
 
   const chk2001Idx = combinedOrders.findIndex((o) => o.id === "CHK-2001");
