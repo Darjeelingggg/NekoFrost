@@ -219,13 +219,82 @@ export default function AdminPage() {
     createdAt: "2026-12-01T12:00:00+07:00",
   };
 
+  const manualMarketDayOrders: AdminDisplayOrder[] = [
+    {
+      id: "CHK-7103",
+      customerName: "nandika",
+      customerPhone: "-",
+      orderType: "pickup",
+      pickupDay: "Market Day",
+      deliveryLocation: "Ambil Sendiri di Booth NekoFrost",
+      items: [
+        {
+          productId: "yuzu-ori",
+          productName: "Yuzu",
+          price: 9000,
+          quantity: 1,
+        },
+      ],
+      totalPrice: 9000,
+      paymentMethod: "qris",
+      status: "completed",
+      createdAt: "2026-12-04T12:03:00+07:00",
+    },
+    {
+      id: "CHK-7102",
+      customerName: "nandika",
+      customerPhone: "-",
+      orderType: "pickup",
+      pickupDay: "Market Day",
+      deliveryLocation: "Ambil Sendiri di Booth NekoFrost",
+      items: [
+        {
+          productId: "rsl-strawberry-keju",
+          productName: "Risol Strawberry Keju",
+          price: 6000,
+          quantity: 2,
+        },
+      ],
+      totalPrice: 12000,
+      paymentMethod: "qris",
+      status: "completed",
+      createdAt: "2026-12-04T12:02:00+07:00",
+    },
+    {
+      id: "CHK-7101",
+      customerName: "reza",
+      customerPhone: "-",
+      orderType: "pickup",
+      pickupDay: "Market Day",
+      deliveryLocation: "Ambil Sendiri di Booth NekoFrost",
+      items: [
+        {
+          productId: "rsl-coklat-keju",
+          productName: "Risol Coklat Keju",
+          price: 5000,
+          quantity: 1,
+        },
+        {
+          productId: "rsl-strawberry-keju",
+          productName: "Risol Strawberry Keju",
+          price: 6000,
+          quantity: 2,
+        },
+      ],
+      totalPrice: 17000,
+      paymentMethod: "qris",
+      status: "completed",
+      createdAt: "2026-12-04T12:01:00+07:00",
+    },
+  ];
+
   const chk2001Idx = combinedOrders.findIndex((o) => o.id === "CHK-2001");
   if (chk2001Idx !== -1) {
     combinedOrders.splice(chk2001Idx + 1, 0, ...offlineThursdayOrders);
   } else {
     combinedOrders.push(...offlineThursdayOrders);
   }
-  combinedOrders.unshift(manualTuesdayLilyOrder);
+  combinedOrders.unshift(...manualMarketDayOrders, manualTuesdayLilyOrder);
 
   const grossFilteredRevenue = combinedOrders
     .filter(
@@ -1101,6 +1170,16 @@ export default function AdminPage() {
                         • Senin: Rp{" "}
                         {activeOrders
                           .filter((o) => getOrderDay(o) === "Senin" && isInGopay(o))
+                          .reduce((s, o) => s + o.totalPrice, 0)
+                          .toLocaleString("id-ID")}{" "}
+                        • Selasa: Rp{" "}
+                        {activeOrders
+                          .filter((o) => getOrderDay(o) === "Selasa" && isInGopay(o))
+                          .reduce((s, o) => s + o.totalPrice, 0)
+                          .toLocaleString("id-ID")}{" "}
+                        • Market Day: Rp{" "}
+                        {activeOrders
+                          .filter((o) => getOrderDay(o) === "Market Day" && isInGopay(o))
                           .reduce((s, o) => s + o.totalPrice, 0)
                           .toLocaleString("id-ID")}
                       </span>
